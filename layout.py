@@ -20,7 +20,7 @@ SHORT = (
     set("бы вы да до за из им их ко ли мы на не но ну он от по со ты уж что".split()),
 )
 EXTRA = (
-    set("linux ubuntu git python github codex chatgpt api ok okay".split()),
+    set("linux ubuntu git python github chatgpt api ok okay".split()),
     set("линукс убунту гит питон ок окей чат бот яндекс раскладка раскладку".split()),
 )
 
