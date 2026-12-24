@@ -20,9 +20,9 @@ glib-compile-schemas --strict extension/schemas
 dpkg-deb --info ./ibus-perekladka_*_all.deb
 ```
 
-For a local installation, use `sudo apt install ./ibus-perekladka_0.6.0_all.deb` and follow the README. CI builds the package and runs tests against its installed files. Test GUI changes separately in a disposable GNOME session. Check both directions, F8, Esc, app exceptions, resuming after focus changes, feedback cancellation and the two form links without posting an issue.
+For a local installation, use `sudo apt install ./ibus-perekladka_0.6.1_all.deb` and follow the README. CI builds the package and runs tests against its installed files. Test GUI changes separately in a disposable GNOME session. Check both directions, F8, Esc, app exceptions, resuming after focus changes, feedback cancellation and the two form links without posting an issue.
 
-Для установки локальной сборки выполните `sudo apt install ./ibus-perekladka_0.6.0_all.deb` и продолжите по инструкции в README. Изменения интерфейса проверяйте в отдельном сеансе GNOME. Проверьте обе раскладки, F8, Esc, исключения, возврат из исключённого окна и формы обратной связи без публикации обращения.
+Для установки локальной сборки выполните `sudo apt install ./ibus-perekladka_0.6.1_all.deb` и продолжите по инструкции в README. Изменения интерфейса проверяйте в отдельном сеансе GNOME. Проверьте обе раскладки, F8, Esc, исключения, возврат из исключённого окна и формы обратной связи без публикации обращения.
 
 ## Source map
 
@@ -31,7 +31,7 @@ For a local installation, use `sudo apt install ./ibus-perekladka_0.6.0_all.deb`
 | [layout.py](layout.py) | US ↔ ЙЦУКЕН mapping, dictionaries and word decisions / Раскладки, словари и распознавание |
 | [engine.py](engine.py) | IBus integration, editing and private-field checks / Ввод, исправления и защита полей |
 | [journal.py](journal.py) | SQLite storage, history limit, word exceptions / История и исключения слов |
-| [appfocus.py](appfocus.py), [extension](extension/) | Application matching, GNOME pause signal and fallback / Определение приложения |
+| [appfocus.py](appfocus.py), [extension](extension/) | Application matching, GNOME pause and mouse reset signals and fallback / Определение приложения |
 | [setup_ui.py](setup_ui.py), [style.css](style.css) | GTK window and tray / Окно и трей |
 | [feedback.py](feedback.py), [forms](.github/ISSUE_TEMPLATE/) | Fixed public links and templates / Ссылки и шаблоны |
 | [build.sh](build.sh), [tests](tests/) | Packaging and tests / Сборка пакета и тесты |

@@ -10,7 +10,7 @@ chmod 755 "$stage"
 mkdir -p "$stage/DEBIAN" "$stage/usr/share/ibus-perekladka"
 cat >"$stage/DEBIAN/control" <<'EOF'
 Package: ibus-perekladka
-Version: 0.6.0
+Version: 0.6.1
 Architecture: all
 Homepage: https://github.com/sit241/perekladka
 Section: utils
@@ -38,4 +38,4 @@ install -Dm644 LICENSE "$stage/usr/share/doc/ibus-perekladka/copyright"
 install -Dm644 README.md "$stage/usr/share/doc/ibus-perekladka/README.md"
 install -Dm644 README.ru.md "$stage/usr/share/doc/ibus-perekladka/README.ru.md"
 install -Dm644 docs/guide.ru.md "$stage/usr/share/doc/ibus-perekladka/docs/guide.ru.md"
-dpkg-deb --root-owner-group --build "$stage" "$dest/ibus-perekladka_0.6.0_all.deb"
+dpkg-deb --root-owner-group --build "$stage" "$dest/ibus-perekladka_0.6.1_all.deb"

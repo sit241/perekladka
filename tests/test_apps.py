@@ -97,3 +97,13 @@ class TestPrograms(unittest.TestCase):
         self.c.type("ghbdtn")
         self.assertEqual(self.c.field, "abcпривет")
         self.assertFalse(self.c.journal.rows())
+
+
+class ResetSignalTests(unittest.TestCase):
+    def test_only_reset_from_current_shell_owner(self):
+        from appfocus import Focus
+        proxy = SimpleNamespace(get_name_owner=lambda: ":1.5")
+        calls = []
+        for sender, name in ((":1.2", "ResetWord"), (":1.5", "Other"), (":1.5", "ResetWord")):
+            Focus._signal(proxy, sender, name, None, lambda: calls.append(name))
+        self.assertEqual(calls, ["ResetWord"])

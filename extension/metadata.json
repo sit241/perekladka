@@ -3,6 +3,6 @@
   "name": "Перекладка — системные раскладки",
   "description": "Переключает штатные US и RU и учитывает исключения приложений.",
   "shell-version": ["46"],
-  "version": 2,
+  "version": 3,
   "settings-schema": "org.perekladka.applications"
 }

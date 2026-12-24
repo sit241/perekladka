@@ -1,3 +1,4 @@
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Shell from 'gi://Shell';
@@ -10,6 +11,8 @@ const IFACE = 'org.perekladka.Focus1';
 const XML = `<node><interface name="${IFACE}">
     <property name="Layout" type="s" access="read"/>
     <method name="Switch"><arg type="s" direction="in"/><arg type="s" direction="in"/></method>
+    <property name="PointerReset" type="b" access="read"/>
+    <signal name="ResetWord"/>
     <property name="Paused" type="b" access="read"/>
 </interface></node>`;
 
@@ -17,13 +20,25 @@ function norm(value) {
     return (value ?? '').toLowerCase().replace(/\.desktop$/, '');
 }
 
-// Window identity stays in Shell. Only the pause flag and US/RU state leave it.
+// Window identity stays in Shell. The reset signal carries no coordinates or button data.
 export default class PerekladkaFocus extends Extension {
     enable() {
         this._tracker = Shell.WindowTracker.get_default();
         this._settings = this.getSettings();
         this._paused = false;
         this._export = Gio.DBusExportedObject.wrapJSObject(XML, this);
+        // A press can move the caret without changing the focused window.
+        this._pressId = global.stage.connect('captured-event', (_stage, event) => {
+            this._checkPress(event);
+            return Clutter.EVENT_PROPAGATE;
+        });
+        // Mutter routes client events directly to Wayland windows, bypassing
+        // stage capture. Their user-time notification runs during the press.
+        this._windows = new Map();
+        this._createdId = global.display.connect('window-created',
+            (_display, win) => this._watch(win));
+        for (const actor of global.get_window_actors())
+            this._watch(actor.meta_window);
         this._export.export(Gio.DBus.session, '/org/perekladka/Focus1');
         this._settingsId = this._settings.connect('changed::excluded', () => this._reload());
         this._windowId = global.display.connect('notify::focus-window', () => this._refresh());
@@ -95,6 +110,30 @@ export default class PerekladkaFocus extends Extension {
         this._pair().find(s => s.id === to)?.activate(true);
     }
 
+    _checkPress(event) {
+        if (this._layout && event?.type() === Clutter.EventType.BUTTON_PRESS)
+            this._export.emit_signal('ResetWord', null);
+    }
+
+    _watch(win) {
+        if (!win || this._windows.has(win))
+            return;
+        const timeId = win.connect('notify::user-time',
+            () => this._checkPress(Clutter.get_current_event()));
+        const endId = win.connect('unmanaged', () => this._unwatch(win));
+        this._windows.set(win, [timeId, endId]);
+    }
+
+    _unwatch(win) {
+        for (const id of this._windows.get(win))
+            win.disconnect(id);
+        this._windows.delete(win);
+    }
+
+    get PointerReset() {
+        return Boolean(this._pressId);
+    }
+
     get Paused() {
         return this._paused;
     }
@@ -131,6 +170,11 @@ export default class PerekladkaFocus extends Extension {
     }
 
     disable() {
+        global.display.disconnect(this._createdId);
+        for (const win of this._windows.keys())
+            this._unwatch(win);
+        global.stage.disconnect(this._pressId);
+        this._pressId = 0;
         this._injections.clear();
         this._sources.disconnect(this._sourceId);
         this._ibus.disconnect(this._readyId);

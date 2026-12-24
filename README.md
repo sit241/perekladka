@@ -16,15 +16,23 @@ As my career progressed, I moved to Linux. One of the things I missed most came 
 
 I went looking for Punto Switcher for Linux and couldn't find an alternative that worked the way I wanted. So I built one. I wanted help when writing messages and a way to leave my terminal and code editor alone. If you've made a similar move, I hope Perekladka makes it a little easier.
 
-## Local 0.6.0 build for GNOME 46
+## Install 0.6.1 on Ubuntu 24.04 with GNOME 46
 
-Run `./build.sh` and install with `sudo apt install ./ibus-perekladka_0.6.0_all.deb`. Avoid overlapping a per-user installation. Remove only the legacy Perekladka IBus source if present. Keep all your keyboard layouts. Sign back in and run `gnome-extensions enable perekladka-focus@local`. The extension is required.
+Download the .deb and SHA256SUMS from [the release](https://github.com/sit241/perekladka/releases/tag/v0.6.1) to an empty folder. Open a terminal there. Avoid combining a per-user installation with the system package.
+
+```sh
+sha256sum -c SHA256SUMS && sudo apt install ./ibus-perekladka_0.6.1_all.deb
+```
+
+Keep your keyboard layouts. When upgrading from 0.5, remove only the old Perekladka IBus input source, if present. **Sign out and back in** to load the updated GNOME extension, then run `gnome-extensions enable perekladka-focus@local`. Both standard English (US) and Russian layouts must be present. See [build instructions](CONTRIBUTING.md) to install from source.
 
 Super + Space switches all your sources. Automatic correction needs standard US and RU layouts and pauses on other languages and variants. Type `ghbdtn hello` from US and add a space to get «привет hello». The system layout changes at word completion. F8 switches languages or converts the current word. Esc restores it before a space. Settings can disable processing and recording. To uninstall, disable the extension and run `sudo apt remove ibus-perekladka`. User data is preserved.
 
+Letters appear as you type. Pressing any mouse button clears the pending word, including its Esc undo state. If an editor reports empty context, the engine can replay Backspace for up to 12 characters during uninterrupted typing. A pause of 0.5 seconds or a manual Backspace disables this fallback for the current word. Editors that fail to report cursor changes may cause unintended edits.
+
 ## What stays on your computer
 
-The engine compares both layouts using local Hunspell dictionaries. There is no telemetry, cloud spell-checking or clipboard monitoring. The GNOME extension sends a pause flag over the session bus. The fallback checks application names and executable names on window changes.
+The engine compares both layouts using local Hunspell dictionaries. There is no telemetry, cloud spell-checking or clipboard monitoring. The GNOME extension reports pause and layout state over the session bus. Mouse presses trigger a reset signal without coordinates or button numbers. The fallback checks application names and executable names on window changes.
 
 **History and learning are on by default.** Up to 500 completed changes and your word exceptions are stored unencrypted in `~/.local/state/perekladka/history.sqlite3` (or under `$XDG_STATE_HOME`). Disable recording in **Настройки → Записывать историю** and use **Очистить** to remove previous entries. Learning is independent. Turning it off under **Исключения → Слова** clears pending counts but keeps existing exceptions. App IDs are in GSettings.
 

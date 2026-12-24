@@ -56,7 +56,7 @@ def aliases(ids):
 
 
 class Focus:
-    def __init__(self, callback=None):
+    def __init__(self, callback=None, reset_word=None):
         self.callback = callback
         self.settings = get_settings()
         self.paused = False
@@ -73,10 +73,22 @@ class Focus:
             INTERFACE,
             None,
         )
+        if reset_word:
+            self.proxy.connect("g-signal", self._signal, reset_word)
         self.proxy.connect("g-properties-changed", self.refresh)
         self.proxy.connect("notify::g-name-owner", self.refresh)
         self.settings.connect("changed::excluded", self._reload)
         self._reload()
+
+    @staticmethod
+    def _signal(proxy, sender, name, params, reset_word):
+        if name == "ResetWord" and sender == proxy.get_name_owner():
+            reset_word()
+
+    @property
+    def pointer_reset(self):
+        value = self.proxy.get_cached_property("PointerReset")
+        return bool(value and self.proxy.get_name_owner() and value.unpack())
 
     @property
     def layout(self):

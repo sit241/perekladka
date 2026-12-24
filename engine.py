@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """IBus front end for Перекладка. Stores only completed changes when history is enabled."""
 import sqlite3
+import weakref
 from appfocus import Focus
 from journal import Journal, exception_word
 import gi
@@ -39,6 +40,7 @@ T = IBus.Text.new_from_string
 
 class Perekladka(IBus.Engine):
     __gtype_name__ = "PerekladkaEngine"
+    instances = weakref.WeakSet()
     detector = None
     journal = None
     focus = None
@@ -133,6 +135,15 @@ class Perekladka(IBus.Engine):
         self.written = ""
         self.literal = False
 
+        self.instances.add(self)
+
+    @classmethod
+    def reset_on_click(cls):
+        for engine in list(cls.instances):
+            if engine.word.text or engine.literal or engine.written:
+                # A pointer press is not a delimiter. Never edit the new selection.
+                engine.do_reset()
+
     def _indicator(self):
         lang = int(self.bypass_ru) if self.bypass else self.word.shown
         if self.prop is not None and lang != self.last:
@@ -185,14 +196,35 @@ class Perekladka(IBus.Engine):
             self.eligible = False
             self.do_reset()
 
+    _recent = False
+    _last_letter = 0
+
     def _write(self, value, suffix="", added=False):
-        # Only replace an exact, unselected suffix that we just inserted.
+        # Prefer an exact, unselected suffix whenever the client exposes it.
         # An application can update its cursor asynchronously or ignore edits.
         before = self.written
         if not before or value.startswith(before):
             delta = value[len(before) :]
         else:
             surrounding, cursor, anchor = self.get_surrounding_text()
+            # Some Wayland editors advertise surrounding text but always
+            # supply an empty buffer. Only replay a short uninterrupted run.
+            if (
+                cursor == anchor == 0 and not surrounding.get_text()
+                and getattr(self.focus, "pointer_reset", False)
+                and self._recent and len(before) <= 12
+                and GLib.get_monotonic_time() - self._last_letter < 500_000
+                and (added or suffix == " " or self.method == "key" or self.word.manual is not None)
+            ):
+                for _ in before:
+                    self.forward_key_event(IBus.KEY_BackSpace, 14, 0)
+                    self.forward_key_event(IBus.KEY_BackSpace, 14, int(M.RELEASE_MASK))
+                # Wayland delivers forwarded keys separately from text commits.
+                # Preserve ordering, including when the next key is queued.
+                GLib.usleep(16_000)
+                self.commit_text(T(value + suffix))
+                self.written = value
+                return True
             if (
                 cursor != anchor
                 or cursor < len(before)
@@ -253,6 +285,8 @@ class Perekladka(IBus.Engine):
             self.commit_text(T(suffix))
 
     def do_reset(self):
+        self._recent = False
+        self._last_letter = 0
         # A click can end a live word without a delimiter. Do not retain
         # temporary prefix guesses, cancelled changes or uncommitted preedit.
         w = self.word
@@ -328,6 +362,7 @@ class Perekladka(IBus.Engine):
                     pass
             return True
         if keyval == IBus.KEY_BackSpace and w.text:
+            self._recent = False
             if self.live:
                 # The application deletes one character, even if the cursor moved.
                 self.written = self.written[:-1]
@@ -358,6 +393,12 @@ class Perekladka(IBus.Engine):
                     w.manual = w.language
                 if self.live:
                     self.get_surrounding_text()
+            now = GLib.get_monotonic_time()
+            if not w.text:
+                self._recent = True
+            elif now - self._last_letter >= 500_000:
+                self._recent = False
+            self._last_letter = now
             w.add(key, bool(state & M.LOCK_MASK))
             self._render(added=True)
             return True
@@ -384,7 +425,7 @@ def main():
         Perekladka.journal = Journal()
     except (OSError, sqlite3.Error):
         pass
-    Perekladka.focus = Focus()
+    Perekladka.focus = Focus(reset_word=Perekladka.reset_on_click)
     factory = IBus.Factory.new(bus.get_connection())
     factory.add_engine(ENGINE, Perekladka.__gtype__)
     if bus.request_name(SERVICE, 0) != 1:
