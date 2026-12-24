@@ -1,0 +1,27 @@
+name: Bug report / Сообщить об ошибке
+description: Something went wrong / Что-то не работает
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue / Публичное сообщение.** Use invented examples. Never attach your history, passwords, private logs or uncropped screenshots.
+        Используйте вымышленные примеры. Удалите личные данные. Не прикладывайте историю, пароли и полные журналы.
+  - type: input
+    id: version
+    attributes:
+      label: Perekladka version / Версия Перекладки
+      description: See Settings / Указана в настройках
+  - type: input
+    id: environment
+    attributes:
+      label: Linux, desktop and app / Система, окружение и приложение
+      placeholder: Ubuntu 24.04, GNOME 46, Wayland, Text Editor
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: What happened? / Что произошло?
+      description: Include steps, expected and actual results. / Как повторить, чего ожидали и что получили?
+      placeholder: "EN → ghbdtn + Space → …"
+    validations:
+      required: true

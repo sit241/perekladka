@@ -1,0 +1,20 @@
+name: Ubuntu 24.04
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libglib2.0-bin
+          ./build.sh
+          sudo apt-get install -y --no-install-recommends ./ibus-perekladka_*_all.deb
+      - name: Test the installed package
+        run: |
+          cd "$RUNNER_TEMP"
+          PYTHONPATH=/usr/share/ibus-perekladka /usr/bin/python3 -B -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v

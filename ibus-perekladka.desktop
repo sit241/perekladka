@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Перекладка
+GenericName=Переключатель раскладки RU/EN
+Comment=Переключение между русским и английским, история замен и настройки
+Exec=/usr/bin/python3 -B /usr/share/ibus-perekladka/setup_ui.py
+Icon=ibus-perekladka
+Terminal=false
+Categories=Utility;
+Keywords=IBus;Perekladka;keyboard;раскладка;

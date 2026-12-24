@@ -1,0 +1,8 @@
+<schemalist>
+  <schema id="org.perekladka.applications" path="/org/perekladka/applications/">
+    <key name="excluded" type="as">
+      <default>[]</default>
+      <summary>Desktop IDs without automatic keyboard layout correction</summary>
+    </key>
+  </schema>
+</schemalist>

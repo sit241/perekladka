@@ -1,0 +1,8 @@
+{
+  "uuid": "perekladka-focus@local",
+  "name": "Перекладка — исключения приложений",
+  "description": "Проверяет активное приложение по списку исключений и сообщает Перекладке, приостановить ли автозамену.",
+  "shell-version": ["46"],
+  "version": 1,
+  "settings-schema": "org.perekladka.applications"
+}

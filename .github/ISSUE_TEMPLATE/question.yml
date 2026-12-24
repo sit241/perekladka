@@ -1,0 +1,20 @@
+name: Question or idea / Вопрос или идея
+description: Installation, usage or suggestions / Установка, использование и предложения
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public issue / Публичное сообщение.** Please leave out private text, history and credentials.
+        Не публикуйте личные данные, историю и пароли.
+  - type: input
+    id: version
+    attributes:
+      label: Perekladka version / Версия Перекладки
+  - type: textarea
+    id: question
+    attributes:
+      label: How can we help? / Чем можем помочь?
+      description: English or Russian is fine. / Пишите по-русски или по-английски.
+    validations:
+      required: true

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Перекладка
+Exec=/usr/bin/python3 -B /usr/share/ibus-perekladka/setup_ui.py --autostart
+Icon=ibus-perekladka
+OnlyShowIn=GNOME;
+Terminal=false
+NoDisplay=true
