@@ -78,6 +78,18 @@ class Focus:
         self.settings.connect("changed::excluded", self._reload)
         self._reload()
 
+    @property
+    def layout(self):
+        value = self.proxy.get_cached_property("Layout")
+        return value.unpack() if value and self.proxy.get_name_owner() else ""
+
+    def switch(self, lang):
+        source = self.layout
+        target = ("us", "ru")[lang]
+        if source and source != target:
+            self.proxy.call("Switch", GLib.Variant("(ss)", (source, target)),
+                            Gio.DBusCallFlags.NONE, 800, None, None)
+
     def _reload(self, *_):
         self.names = aliases(self.settings.get_strv("excluded"))
         self.refresh()

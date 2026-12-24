@@ -1,7 +1,7 @@
 """Static links only. The browser handles sign-in and submission."""
 from urllib.parse import urlencode
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 REPO = "https://github.com/sit241/perekladka"
 
 

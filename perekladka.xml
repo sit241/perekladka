@@ -3,7 +3,7 @@
   <name>org.freedesktop.IBus.Perekladka</name>
   <description>Автоматическое переключение русского и английского</description>
   <exec>/usr/bin/python3 -B /usr/share/ibus-perekladka/engine.py --ibus</exec>
-  <version>0.5.0</version>
+  <version>0.6.0</version>
   <homepage>https://github.com/sit241/perekladka</homepage>
   <textdomain>ibus-perekladka</textdomain>
   <author>Perekladka</author>
@@ -18,7 +18,7 @@
       <author>Perekladka</author>
       <icon>ibus-perekladka</icon>
       <setup>/usr/bin/python3 -B /usr/share/ibus-perekladka/setup_ui.py</setup>
-      <layout>us</layout>
+      <layout>default</layout>
       <symbol>Аa</symbol>
       <rank>80</rank>
     </engine>

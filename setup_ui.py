@@ -21,23 +21,6 @@ PAGE = 40
 SOURCE = ("ibus", "perekladka")
 
 
-def change_sources(settings, add):
-    current = list(settings.get_value("sources").unpack())
-    if add:
-        if SOURCE in current:
-            return
-        if not current:
-            raise ValueError("Сначала добавьте обычную раскладку в настройках GNOME.")
-        result = current + [SOURCE]
-    else:
-        result = [item for item in current if item != SOURCE]
-        if not result:
-            raise ValueError("Сначала добавьте другую раскладку в настройках GNOME.")
-    if not settings.set_value("sources", GLib.Variant("a(ss)", result)):
-        raise ValueError("GNOME не разрешил изменить список источников ввода.")
-    Gio.Settings.sync()
-
-
 def styled(widget, name):
     widget.get_style_context().add_class(name)
     return widget
@@ -173,7 +156,7 @@ class Window(Gtk.ApplicationWindow):
         self.banner.add(icon("input-keyboard-symbolic", 20))
         self.info = text("", wrap=True)
         self.banner.pack_start(self.info, True, True, 0)
-        self.add_source = styled(button("Добавить", self.change), "suggested-action")
+        self.add_source = styled(button("Включить", self.change), "suggested-action")
         self.banner.add(self.add_source)
         main.add(self.banner)
         bar = box()
@@ -531,7 +514,7 @@ class Window(Gtk.ApplicationWindow):
         if focus.backend == "shell":
             msg = "Расширение GNOME активно. Настройки применяются сразу."
         elif focus.backend == "atspi":
-            msg = "Резервный режим. Некоторые окна не распознаются. Для точного определения выйдите из сеанса и войдите снова."
+            msg = "Для работы со штатными раскладками включите расширение и войдите в GNOME заново."
         elif focus.names:
             msg = "Нет связи с GNOME. Автозамена приостановлена. Включите расширение «Перекладка» и войдите в сеанс заново."
         else:
@@ -629,12 +612,12 @@ class Window(Gtk.ApplicationWindow):
             card.add(area)
             return detail
 
-        self.source_btn = button("Добавить", self.change)
+        self.source_btn = button("Включить", self.change)
         self.source_btn.set_valign(Gtk.Align.CENTER)
-        self.source_desc = item("Источник ввода GNOME", "", self.source_btn)
+        self.source_desc = item("Системные раскладки GNOME", "", self.source_btn)
         item(
             "Запускать в трее при входе",
-            "Значок появится после входа в GNOME, если источник добавлен.",
+            "Показывать значок при входе в GNOME.",
             self.option("startup", "Автозапуск"),
         )
         item(
@@ -645,7 +628,7 @@ class Window(Gtk.ApplicationWindow):
         main.add(text("Горячие клавиши", "section"))
         shortcuts = box(True, 8, "shortcuts")
         for key, label in (
-            ("Super + пробел", "Выбрать «Перекладку» или обычный источник ввода"),
+            ("Super + пробел", "Переключать все системные раскладки"),
             ("F8", "Сменить язык и преобразовать текущее слово"),
             ("Esc", "Вернуть исходное слово до пробела"),
         ):
@@ -693,7 +676,7 @@ class Window(Gtk.ApplicationWindow):
 
     def change(self, *_):
         try:
-            change_sources(self.app.sources, not self.app.added())
+            self.app.focus.settings.set_boolean("native", not self.app.added())
             self.app.refresh()
         except (ValueError, GLib.Error) as e:
             self.error(str(e))
@@ -714,20 +697,13 @@ class Window(Gtk.ApplicationWindow):
         active = self.app.active
         for key, item in self.settings_switches.items():
             item.set_active(self.app.opts[key])
-        self.source_btn.set_label("Убрать" if added else "Добавить")
+        self.source_btn.set_label("Отключить" if added else "Включить")
         self.source_btn.set_sensitive(self.app.gnome)
-        if not self.app.gnome:
-            info = "Добавьте «Перекладку» через настройки IBus."
-        elif not added:
-            info = "Добавьте «Перекладку» в источники ввода GNOME. Обычные раскладки сохранятся."
-        else:
-            info = "Выберите «Перекладку» через Super + пробел. Если её нет в списке, войдите в сеанс заново."
-        self.source_desc.set_text(
-            "Источник добавлен. Переключение через Super + пробел." if added else info
-        )
+        info = self.app.native_status()
+        self.source_desc.set_text(info or "Автозамена между US и RU. Другие языки сохраняются.")
         self.banner.set_visible(not active)
         self.add_source.set_visible(not added and self.app.gnome)
-        self.info.set_text(info)
+        self.info.set_text(info or self.app.status())
         self.status.set_text(self.app.status())
         self.lamp.set_name("on" if active and not self.app.focus.paused else "off")
         self.update_backend()
@@ -832,6 +808,9 @@ class App(Gtk.Application):
         self.sources = Gio.Settings.new("org.gnome.desktop.input-sources")
         self.sources.connect("changed::sources", self.refresh)
         self.focus = Focus()
+        self.focus.settings.connect("changed::native", self.refresh)
+        self.focus.proxy.connect("g-properties-changed", self.refresh)
+        self.focus.proxy.connect("notify::g-name-owner", self.refresh)
         self.focus.settings.connect("changed::excluded", self.program_changed)
         self.bus = IBus.Bus()
         self.bus.set_watch_ibus_signal(True)
@@ -905,7 +884,7 @@ class App(Gtk.Application):
         if not self.bus.is_connected():
             return "IBus недоступен"
         if not self.active:
-            return "Источник не выбран" if self.added() else "Источник не добавлен"
+            return self.native_status() or "Ожидание IBus"
         if self.focus.paused:
             if self.focus.backend != "shell" and not self.focus.current:
                 return "Окно не определено · ручной режим"
@@ -913,7 +892,21 @@ class App(Gtk.Application):
         return "Автозамена включена" if self.opts["auto"] else "Ручной режим · F8"
 
     def added(self):
-        return SOURCE in self.sources.get_value("sources").unpack()
+        return self.focus.settings.get_boolean("native")
+
+    def native_status(self):
+        if not self.added():
+            return "Перекладка отключена"
+        sources = self.sources.get_value("sources").unpack()
+        if SOURCE in sources:
+            return "Уберите старый источник «Перекладка» в настройках клавиатуры GNOME."
+        if not {("xkb", "us"), ("xkb", "ru")}.issubset(sources):
+            return "Для автозамены нужны стандартные английская (US) и русская раскладки."
+        if not self.focus.proxy.get_name_owner():
+            return "Включите расширение «Перекладка» и войдите в GNOME заново."
+        if not self.focus.layout:
+            return "Автозамена на паузе · выберите US или RU"
+        return ""
 
     def refresh(self, *_):
         for name, item in self.toggles.items():
@@ -958,7 +951,7 @@ class App(Gtk.Application):
 
     def do_command_line(self, cli):
         args = cli.get_arguments()[1:]
-        if "--autostart" in args and (not self.added() or not self.opts["startup"]):
+        if "--autostart" in args and (not self.opts["startup"]):
             return 0
         if not getattr(self, "running", False):
             self.hold()
@@ -973,10 +966,4 @@ class App(Gtk.Application):
 
 if __name__ == "__main__":
     GLib.set_prgname("ibus-perekladka")
-    if (
-        "--autostart" in sys.argv
-        and SOURCE
-        not in Gio.Settings.new("org.gnome.desktop.input-sources").get_value("sources").unpack()
-    ):
-        sys.exit(0)
     sys.exit(App().run(sys.argv))

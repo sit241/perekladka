@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("IBus", "1.0")
 from gi.repository import GLib, IBus
-from layout import Composer, Detector, WORD_KEYS, TO_RU, RU
+from layout import Composer, Detector, WORD_KEYS, TO_RU, TO_EN, RU
 
 ENGINE = "perekladka"
 SERVICE = "org.freedesktop.IBus.Perekladka"
@@ -120,6 +120,8 @@ class Perekladka(IBus.Engine):
             self._record("", "", before, w.language, method)
             self.eligible = False
         self._render()
+        if not w.text and getattr(self.focus, "layout", ""):
+            self.focus.switch(w.language)
 
     def __init__(self, **kw):
         super().__init__(**kw)
@@ -242,6 +244,8 @@ class Perekladka(IBus.Engine):
             else:
                 self._render()
                 self.commit_text(T(value + suffix))
+            if success and getattr(self.focus, "layout", "") and not self._paused():
+                self.focus.switch(self.word.language)
             if success:
                 self._record(original, value, source, self.word.language, self.method)
             self.eligible = False
@@ -280,7 +284,22 @@ class Perekladka(IBus.Engine):
     def do_process_key_event(self, keyval, keycode, state):
         if self.blocked or state & M.RELEASE_MASK or keyval in MODIFIERS:
             return False
+        native = getattr(self.focus, "layout", "")
+        if isinstance(self.focus, Focus) and not native:
+            return False
+        if native and getattr(self, "_source", None) != native:
+            self.word.clear()
+            self.written = ""
+            self.eligible = self.literal = False
+            self.word.language = int(native == "ru")
+            self.word.clear()
+            self._source = native
         if self._sync_pause():
+            if native:
+                if keyval == IBus.KEY_F8 and not state & (SHORTCUT | M.SHIFT_MASK):
+                    self.focus.switch(int(native == "us"))
+                    return True
+                return False
             return self._manual_key(keyval, state)
         if self.terminal:
             return False
@@ -319,6 +338,8 @@ class Perekladka(IBus.Engine):
             self._render()
             return True
         key = IBus.keyval_to_unicode(keyval)
+        if native == "ru" and key:
+            key = key.translate(TO_EN)
         if key == " " and w.text and not state & M.SHIFT_MASK:
             self._commit(" ")
             return True

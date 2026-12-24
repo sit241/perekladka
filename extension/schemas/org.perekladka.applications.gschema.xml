@@ -4,5 +4,9 @@
       <default>[]</default>
       <summary>Desktop IDs without automatic keyboard layout correction</summary>
     </key>
+    <key name="native" type="b">
+      <default>true</default>
+      <summary>Use the system US and RU layouts</summary>
+    </key>
   </schema>
 </schemalist>
