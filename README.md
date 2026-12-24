@@ -1,12 +1,20 @@
-# Perekladka · Перекладка
+# Perekladka — a Punto Switcher alternative for Linux
 
-**[Русский](README.ru.md)** · [Download for Ubuntu](https://github.com/sit241/perekladka/releases/latest) · [Report a bug](https://github.com/sit241/perekladka/issues/new?template=bug.yml) · [Ask a question](https://github.com/sit241/perekladka/issues/new?template=question.yml)
+**[По-русски · Перекладка для Linux](README.ru.md)** · [Download for Ubuntu](https://github.com/sit241/perekladka/releases/latest) · [Report a bug](https://github.com/sit241/perekladka/issues/new?template=bug.yml) · [Ask a question](https://github.com/sit241/perekladka/issues/new?template=question.yml)
 
-An open-source **Punto Switcher alternative for Linux** for people who type in Russian and English. Start typing `ghbdtn` on a US keyboard and Perekladka turns it into **привет**. It switches the language for the next word too. The reverse works as well, so `руддщ` becomes **hello**.
+Perekladka is an open-source keyboard layout switcher for people who type in Russian and English. Start typing `ghbdtn` on a US keyboard and Perekladka turns it into **привет**. It switches the language for the next word too. The reverse works as well, so `руддщ` becomes **hello**.
 
 Built for **Ubuntu 24.04, GNOME 46, Wayland and IBus**. The app interface is in Russian. The instructions below include the button names. Independent project, unaffiliated with Yandex.
 
 ![Perekladka showing example corrections, manual changes and word exceptions](docs/history.png)
+
+## Why I built Perekladka
+
+I'm a programmer. I spent years working on Windows with Punto Switcher. Eventually I stopped checking the little language indicator. I could finish a line of code and start replying to a colleague in Russian without thinking about the keyboard layout.
+
+As my career progressed, I moved to Linux. One of the things I missed most came down to six letters — `ghbdtn`. On Windows, by the time I finished typing them, I would already see **привет**. On Linux I was back to deleting the word, switching layouts and typing it again.
+
+I went looking for Punto Switcher for Linux and couldn't find an alternative that worked the way I wanted. So I built one. I wanted help when writing messages and a way to leave my terminal and code editor alone. If you've made a similar move, I hope Perekladka makes it a little easier.
 
 ## Install in three steps
 
