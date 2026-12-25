@@ -39,6 +39,7 @@ class TestHistory(unittest.TestCase):
         self.c.type("ghbdtn")
         self.c.do_process_key_event(IBus.KEY_Escape, 0, 0)
         self.c.type(" ghb")
+        self.c.do_reset()
         self.c.field = "unrelated"
         self.c.type("d ")
         self.assertFalse(self.ui.rows())

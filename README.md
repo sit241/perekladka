@@ -16,19 +16,21 @@ As my career progressed, I moved to Linux. One of the things I missed most came 
 
 I went looking for Punto Switcher for Linux and couldn't find an alternative that worked the way I wanted. So I built one. I wanted help when writing messages and a way to leave my terminal and code editor alone. If you've made a similar move, I hope Perekladka makes it a little easier.
 
-## Install 0.6.1 on Ubuntu 24.04 with GNOME 46
+## Install 0.7.0 on Ubuntu 24.04 with GNOME 46
 
-Download the .deb and SHA256SUMS from [the release](https://github.com/sit241/perekladka/releases/tag/v0.6.1) to an empty folder. Open a terminal there. Avoid combining a per-user installation with the system package.
+Download the .deb and SHA256SUMS from [the release](https://github.com/sit241/perekladka/releases/tag/v0.7.0) to an empty folder. Open a terminal there. Avoid combining a per-user installation with the system package.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./ibus-perekladka_0.6.1_all.deb
+sha256sum -c SHA256SUMS && sudo apt install ./ibus-perekladka_0.7.0_all.deb
 ```
 
 Keep your keyboard layouts. When upgrading from 0.5, remove only the old Perekladka IBus input source, if present. **Sign out and back in** to load the updated GNOME extension, then run `gnome-extensions enable perekladka-focus@local`. Both standard English (US) and Russian layouts must be present. See [build instructions](CONTRIBUTING.md) to install from source.
 
 Super + Space switches all your sources. Automatic correction needs standard US and RU layouts and pauses on other languages and variants. Type `ghbdtn hello` from US and add a space to get «привет hello». The system layout changes at word completion. F8 switches languages or converts the current word. Esc restores it before a space. Settings can disable processing and recording. To uninstall, disable the extension and run `sudo apt remove ibus-perekladka`. User data is preserved.
 
-Letters appear as you type. Pressing any mouse button clears the pending word, including its Esc undo state. If an editor reports empty context, the engine can replay Backspace for up to 12 characters during uninterrupted typing. A pause of 0.5 seconds or a manual Backspace disables this fallback for the current word. Editors that fail to report cursor changes may cause unintended edits.
+All text fields that send keystrokes through IBus use the same algorithm. Letters appear immediately. Perekladka keeps the current word in memory without requesting text from the editor. It sends Backspace for the changed part and inserts the correction. The same word rules apply in links and identifiers. To keep a word unchanged, add its original spelling to your exceptions. History and learning are disabled for fields marked as URLs or email addresses.
+
+A mouse press, keyboard navigation, Ctrl shortcut, manual deletion or focus change clears the buffer. A pause of 0.5 seconds prevents erasure of the earlier prefix. Each replacement removes at most 12 characters. If an app silently moves the caret or edits text, a correction can affect unintended text. Use app exclusions in that case.
 
 ## What stays on your computer
 

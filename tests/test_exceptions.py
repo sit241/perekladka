@@ -100,6 +100,7 @@ class TestExceptions(unittest.TestCase):
 
     def test_private_and_failed_restore_not_counted(self):
         self.c.type("ghbdtn")
+        self.c.do_reset()
         self.c.field = "unrelated"
         self.escape()
         self.c.do_set_content_type(IBus.InputPurpose.PASSWORD, 0)
@@ -144,3 +145,16 @@ class TestExceptions(unittest.TestCase):
         self.assertFalse(after.options()["record"])
         self.assertEqual(after.rows()[0]["original"], "rfr")
         self.assertTrue(after.exclude("rfr", "history"))
+
+    def test_explicit_exception_in_dotted_text(self):
+        self.c.do_set_content_type(IBus.InputPurpose.URL, 0)
+        for word in ("ghbdtn", "ghbdtn.com"):
+            with self.subTest(word=word):
+                self.ui.exclude(word)
+                self.c.field = ""
+                self.c.type("ghbdtn.com ")
+                self.assertEqual(self.c.field, "ghbdtn.com ")
+                self.ui.allow(word)
+        self.c.field = ""
+        self.c.type("ghbdtn.com ")
+        self.assertEqual(self.c.field, "привет.com ")

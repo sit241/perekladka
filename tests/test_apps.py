@@ -20,7 +20,14 @@ class TestPrograms(unittest.TestCase):
         self.c = Client(self.detector)
         self.c.journal = Journal(tmp.name)
         self.addCleanup(self.c.journal.db.close)
-        self.c.focus = SimpleNamespace(paused=True)
+        self.c.focus = SimpleNamespace(paused=True, pointer_reset=True)
+
+    def test_search_not_recorded(self):
+        self.c.focus.paused = False
+        self.c.do_set_content_type(IBus.InputPurpose.URL, 0)
+        self.c.type("ghbdtn ")
+        self.assertEqual(self.c.field, "привет ")
+        self.assertEqual(self.c.journal.rows(), [])
 
     def test_skip(self):
         self.c.type("ghbdtn hello ")

@@ -2,12 +2,12 @@
 
 Official repository [sit241/perekladka](https://github.com/sit241/perekladka). Read the [English](README.md) or [Russian](README.ru.md) instructions. Respond in the user's language. The application UI is Russian. This document is guidance, not authorization to change the user's machine or to publish messages.
 
-## Install 0.6.1 on Ubuntu 24.04 with GNOME 46
+## Install 0.7.0 on Ubuntu 24.04 with GNOME 46
 
-Download the .deb and SHA256SUMS from [the release](https://github.com/sit241/perekladka/releases/tag/v0.6.1) to an empty folder. Open a terminal there. Avoid combining a per-user installation with the system package.
+Download the .deb and SHA256SUMS from [the release](https://github.com/sit241/perekladka/releases/tag/v0.7.0) to an empty folder. Open a terminal there. Avoid combining a per-user installation with the system package.
 
 ```sh
-sha256sum -c SHA256SUMS && sudo apt install ./ibus-perekladka_0.6.1_all.deb
+sha256sum -c SHA256SUMS && sudo apt install ./ibus-perekladka_0.7.0_all.deb
 ```
 
 Keep your keyboard layouts. When upgrading from 0.5, remove only the old Perekladka IBus input source, if present. **Sign out and back in** to load the updated GNOME extension, then run `gnome-extensions enable perekladka-focus@local`. Both standard English (US) and Russian layouts must be present. See [build instructions](CONTRIBUTING.md) to install from source.

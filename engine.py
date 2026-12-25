@@ -12,6 +12,8 @@ from layout import Composer, Detector, WORD_KEYS, TO_RU, TO_EN, RU
 
 ENGINE = "perekladka"
 SERVICE = "org.freedesktop.IBus.Perekladka"
+MAX_ERASE = 12
+MAX_GAP_US = 500_000
 M = IBus.ModifierType
 SHORTCUT = (
     M.CONTROL_MASK
@@ -44,6 +46,8 @@ class Perekladka(IBus.Engine):
     detector = None
     journal = None
     focus = None
+    purpose = None
+    can_log = True
     terminal = False
     bypass = False
     bypass_ru = False
@@ -74,12 +78,8 @@ class Perekladka(IBus.Engine):
     def _sync_pause(self):
         paused = self._paused()
         if paused != self.bypass:
-            if self.word.text and not self.live:
-                self.update_preedit_text_with_mode(T(""), 0, False, IBus.PreeditFocusMode.CLEAR)
-            self.word.clear()
-            self.literal = False
             self.eligible = False
-            self.written = ""
+            self.do_reset()
             self.bypass = paused
             self.bypass_ru = False
             self._indicator()
@@ -101,6 +101,7 @@ class Perekladka(IBus.Engine):
         if (
             not self.journal
             or self.blocked
+            or not self.can_log
             or self._paused()
             or not self.eligible
             or source == target
@@ -131,16 +132,14 @@ class Perekladka(IBus.Engine):
         self.blocked = False
         self.prop = None
         self.last = None
-        self.live = False
         self.written = ""
-        self.literal = False
 
         self.instances.add(self)
 
     @classmethod
     def reset_on_click(cls):
         for engine in list(cls.instances):
-            if engine.word.text or engine.literal or engine.written:
+            if engine.word.text or engine.written:
                 # A pointer press is not a delimiter. Never edit the new selection.
                 engine.do_reset()
 
@@ -150,12 +149,6 @@ class Perekladka(IBus.Engine):
             self.prop.set_symbol(T("РУ" if lang == RU else "EN"))
             self.update_property(self.prop)
             self.last = lang
-
-    def do_set_capabilities(self, caps):
-        live = bool(caps & IBus.Capabilite.SURROUNDING_TEXT)
-        if live != self.live:
-            self.do_reset()
-        self.live = live
 
     def do_focus_in(self):
         self.prop = IBus.Property.new(
@@ -184,128 +177,97 @@ class Perekladka(IBus.Engine):
                 self._toggle("menu")
 
     def do_set_content_type(self, purpose, hints):
+        # The field type affects privacy and eligibility only. The same
+        # keystroke stream and replacement policy apply to all text fields.
         self.terminal = purpose == IBus.InputPurpose.TERMINAL
-        blocked = purpose not in (
-            IBus.InputPurpose.TERMINAL,
-            IBus.InputPurpose.FREE_FORM,
-            IBus.InputPurpose.ALPHA,
-            IBus.InputPurpose.NAME,
-        ) or bool(hints & IBus.InputHints.PRIVATE)
-        self.blocked = blocked
-        if blocked or self.terminal:
+        self.blocked = bool(hints & IBus.InputHints.PRIVATE) or purpose in (
+            IBus.InputPurpose.PASSWORD,
+            IBus.InputPurpose.PIN,
+        )
+        self.can_log = purpose not in (IBus.InputPurpose.URL, IBus.InputPurpose.EMAIL)
+        if self.blocked or self.terminal or purpose != self.purpose:
             self.eligible = False
             self.do_reset()
+        self.purpose = purpose
 
-    _recent = False
     _last_letter = 0
 
     def _write(self, value, suffix="", added=False):
-        # Prefer an exact, unselected suffix whenever the client exposes it.
-        # An application can update its cursor asynchronously or ignore edits.
+        # Only erase characters this engine emitted in the current run.
+        # Neither the composer nor this adapter queries the application's text.
         before = self.written
-        if not before or value.startswith(before):
-            delta = value[len(before) :]
-        else:
-            surrounding, cursor, anchor = self.get_surrounding_text()
-            # Some Wayland editors advertise surrounding text but always
-            # supply an empty buffer. Only replay a short uninterrupted run.
+        common = 0
+        for a, b in zip(before, value):
+            if a != b:
+                break
+            common += 1
+        erase = len(before) - common
+        if erase:
             if (
-                cursor == anchor == 0 and not surrounding.get_text()
-                and getattr(self.focus, "pointer_reset", False)
-                and self._recent and len(before) <= 12
-                and GLib.get_monotonic_time() - self._last_letter < 500_000
-                and (added or suffix == " " or self.method == "key" or self.word.manual is not None)
+                erase > MAX_ERASE
+                or not getattr(self.focus, "pointer_reset", False)
+                or not self._last_letter
+                or GLib.get_monotonic_time() - self._last_letter >= MAX_GAP_US
             ):
-                for _ in before:
-                    self.forward_key_event(IBus.KEY_BackSpace, 14, 0)
-                    self.forward_key_event(IBus.KEY_BackSpace, 14, int(M.RELEASE_MASK))
-                # Wayland delivers forwarded keys separately from text commits.
-                # Preserve ordering, including when the next key is queued.
-                GLib.usleep(16_000)
-                self.commit_text(T(value + suffix))
-                self.written = value
-                return True
-            if (
-                cursor != anchor
-                or cursor < len(before)
-                or surrounding.get_text()[cursor - len(before) : cursor] != before
-            ):
-                if added:
-                    delta = self.word.texts[self.word.language][-1:]
-                else:
-                    delta = ""
+                delta = self.word.texts[self.word.language][-1:] if added else ""
                 if delta or suffix:
                     self.commit_text(T(delta + suffix))
                 self.eligible = False
                 self.do_reset()
                 return False
-            self.delete_surrounding_text(-len(before), len(before))
-            delta = value
-        if delta or suffix:
-            self.commit_text(T(delta + suffix))
+            for _ in range(erase):
+                self.forward_key_event(IBus.KEY_BackSpace, 14, 0)
+                self.forward_key_event(IBus.KEY_BackSpace, 14, int(M.RELEASE_MASK))
+            # Wayland delivers forwarded keys separately from text commits.
+            GLib.usleep(16_000)
+        delta = value[common:] + suffix
+        if delta:
+            self.commit_text(T(delta))
         self.written = value
         return True
 
     def _render(self, added=False):
-        value = self.word.text
-        success = True
-        if self.live:
-            success = self._write(value, added=added)
-        else:
-            display = T(value)
-            if value:
-                display.append_attribute(
-                    IBus.AttrType.UNDERLINE, IBus.AttrUnderline.SINGLE, 0, len(value)
-                )
-            self.update_preedit_text_with_mode(
-                display, len(value), bool(value), IBus.PreeditFocusMode.CLEAR
-            )
+        success = self._write(self.word.text, added=added)
         self._indicator()
         return success
 
     def _commit(self, suffix=""):
-        if self.word.text:
-            source = self.word.language
-            original = self.word.texts[source]
-            value = self.word.finish()
-            success = True
-            if self.live:
-                success = self._write(value, suffix)
-                self.written = ""
-                self._indicator()
-            else:
-                self._render()
-                self.commit_text(T(value + suffix))
-            if success and getattr(self.focus, "layout", "") and not self._paused():
-                self.focus.switch(self.word.language)
-            if success:
-                self._record(original, value, source, self.word.language, self.method)
-            self.eligible = False
-        elif suffix:
-            self.commit_text(T(suffix))
+        w = self.word
+        if not w.text:
+            if suffix:
+                self.commit_text(T(suffix))
+            return
+        source = w.language
+        original = w.texts[source]
+        value = w.finish()
+        if self._write(value, suffix):
+            if source != w.language and getattr(self.focus, "layout", "") and not self._paused():
+                self.focus.switch(w.language)
+            self._record(original, value, source, w.language, self.method)
+        else:
+            w.language = source
+            w.clear()
+        self.written = ""
+        self.eligible = False
+        self._last_letter = 0
+        self._indicator()
 
     def do_reset(self):
-        self._recent = False
-        self._last_letter = 0
-        # A click can end a live word without a delimiter. Do not retain
-        # temporary prefix guesses, cancelled changes or uncommitted preedit.
+        # Never change the system layout or edit text on a focus/caret change.
         w = self.word
         if (
-            self.live
-            and not self.blocked
-            and not self.terminal
-            and not self._paused()
-            and w.text
-            and self.written == w.text
+            self.eligible and not self.blocked and not self.terminal
+            and not self._paused() and w.text and self.written == w.text
             and w.shown != w.language
         ):
             source, original, shown = w.language, w.texts[w.language], w.text
             if w.finish() == shown:
                 self._record(original, shown, source, w.language, self.method)
+            w.language = source
         self.eligible = False
         self.written = ""
-        self.word.clear()
-        self.literal = False
+        self._last_letter = 0
+        w.clear()
         self._indicator()
 
     def do_focus_out(self):
@@ -322,11 +284,9 @@ class Perekladka(IBus.Engine):
         if isinstance(self.focus, Focus) and not native:
             return False
         if native and getattr(self, "_source", None) != native:
-            self.word.clear()
-            self.written = ""
-            self.eligible = self.literal = False
+            self.eligible = False
             self.word.language = int(native == "ru")
-            self.word.clear()
+            self.do_reset()
             self._source = native
         if self._sync_pause():
             if native:
@@ -338,40 +298,30 @@ class Perekladka(IBus.Engine):
         if self.terminal:
             return False
         if state & SHORTCUT:
-            self._commit()
-            self.literal = False
+            self.do_reset()
             return False
         w = self.word
         if keyval == IBus.KEY_F8 and not state & M.SHIFT_MASK:
-            self.literal = False
             self._toggle("key")
             return True
         if keyval == IBus.KEY_Escape and w.text:
             auto_changed = (
                 w.manual is None
                 and w.shown != w.language
-                and (not self.live or self.written == w.text)
+                and self.written == w.text
             )
             original = exception_word(w.texts[w.language], w.text)
             w.restore()
             success = self._render()
-            if success and auto_changed and self.journal:
+            if success and auto_changed and self.can_log and self.journal:
                 try:
                     self.journal.exclude(original, "esc")
                 except sqlite3.Error:
                     pass
             return True
-        if keyval == IBus.KEY_BackSpace and w.text:
-            self._recent = False
-            if self.live:
-                # The application deletes one character, even if the cursor moved.
-                self.written = self.written[:-1]
-                w.erase()
-                self._indicator()
-                return False
-            w.erase()
-            self._render()
-            return True
+        if keyval == IBus.KEY_BackSpace:
+            self.do_reset()
+            return False
         key = IBus.keyval_to_unicode(keyval)
         if native == "ru" and key:
             key = key.translate(TO_EN)
@@ -379,36 +329,35 @@ class Perekladka(IBus.Engine):
             self._commit(" ")
             return True
         if not key or not key.isascii() or not key.isprintable() or key.isspace():
-            self._commit()
-            self.literal = False
+            if keyval in (IBus.KEY_Return, IBus.KEY_KP_Enter, IBus.KEY_Tab):
+                self._commit()
+            else:
+                self.do_reset()
             return False
-        if self.literal:
-            return False
+        # Once the composer recognized punctuation, start a fresh word.
+        # Keep the system layout stable while typing without a space.
+        if w.punctuated:
+            self.do_reset()
         if key in WORD_KEYS and len(w.text) < w.LIMIT:
             if not w.text:
                 opts = self._options()
-                self.eligible = opts["record"]
+                self.eligible = opts["record"] and self.can_log
                 self.method = "auto"
                 if not opts["auto"]:
                     w.manual = w.language
-                if self.live:
-                    self.get_surrounding_text()
             now = GLib.get_monotonic_time()
-            if not w.text:
-                self._recent = True
-            elif now - self._last_letter >= 500_000:
-                self._recent = False
-            self._last_letter = now
+            # A new keystroke must not make an older, interrupted prefix safe again.
+            continuous = not w.text or (
+                self._last_letter and now - self._last_letter < MAX_GAP_US
+            )
             w.add(key, bool(state & M.LOCK_MASK))
-            self._render(added=True)
+            if self._render(added=True):
+                self._last_letter = now if continuous else 0
             return True
-        # Digits, paths and identifiers should not trigger further correction.
-        if key in "_@0123456789" or len(w.text) >= w.LIMIT:
-            self.eligible = False
-            self.literal = True
+
         self._commit()
         if w.language == RU and key.translate(TO_RU) != key:
-            self._commit(key.translate(TO_RU))
+            self.commit_text(T(key.translate(TO_RU)))
             return True
         return False
 
